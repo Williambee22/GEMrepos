@@ -1,3 +1,4 @@
+const { discoverOrganizations } = require('./organization_discovery');
 const cheerio = require('cheerio');
 const { stageRows } = require('./importer');
 
@@ -291,10 +292,14 @@ async function runHistoricalSync(pool,{activity='DCI',fromYear=1972,toYear=new D
   const a=Number(fromYear),b=Number(toYear),max=Math.max(1,Math.min(100,Number(limit)||10));
   if(!['DCI','BOA'].includes(activity)) throw new Error('Choose DCI or BOA.');
   if(!Number.isInteger(a)||!Number.isInteger(b)||a<1950||b<a||b-a>60) throw new Error('Invalid season range.');
+  const summary={activity,organizations:0,discovery:null,seasons_checked:0,wikipedia_hits:0,dci_hits:0,records_staged:0,errors:[]};
+  // Discover organizations before looking up seasons, including on a brand-new GEM database.
+  try { summary.discovery=await discoverOrganizations(pool,activity); summary.errors.push(...summary.discovery.errors); }
+  catch(e) { summary.errors.push(`Organization discovery: ${String(e.message).slice(0,180)}`); }
   const wikiId=await sourceId(pool,'Wikipedia','https://en.wikipedia.org/','research_only','Wikipedia API; factual fields only. Attribute the source article and respect CC BY-SA for any adapted text.');
   const dciId=await sourceId(pool,'Drum Corps International Scores','https://www.dci.org/scores/final-scores/','blocked_pending_permission','Pressboxd-style score-page lookup. Enable only after written permission for GEM collection and reuse.');
   const orgs=(await pool.query(`SELECT * FROM organizations WHERE activity=$1 ORDER BY name LIMIT $2`,[activity,max])).rows;
-  const summary={activity,organizations:orgs.length,seasons_checked:0,wikipedia_hits:0,dci_hits:0,records_staged:0,errors:[]};
+  summary.organizations=orgs.length;
   for(const org of orgs) {
     const first=Math.max(a,Number(org.first_season)||a);
     const last=Math.min(b,Number(org.last_season)||b);

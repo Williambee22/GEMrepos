@@ -9,6 +9,7 @@ const {stageRows,parseUpload,TYPES,approveStaged}=require('./importer');
 const {startScheduler}=require('./scheduler');
 const {ensureSeedSources,startResearch,runResearchJob,SEEDS}=require('./research');
 const {runHistoricalSync}=require('./historical_sync');
+const {discoverOrganizations}=require('./organization_discovery');
 if(!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
 const pool=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.NODE_ENV==='production'?{rejectUnauthorized:false}:false,max:10});
 const app=express(); const upload=multer({storage:multer.memoryStorage(),limits:{fileSize:15*1024*1024,files:1}});
@@ -38,6 +39,7 @@ app.post('/api/admin/historical-sync/start',admin,async(req,res)=>{
   .catch(async e=>{await pool.query(`UPDATE historical_sync_runs SET status='failed',error_message=$2,finished_at=now() WHERE id=$1`,[run.id,String(e.message).slice(0,1000)]).catch(()=>{});})
   .finally(()=>{historicalSyncRunning=false;});
 });
+app.post('/api/admin/organizations/discover',admin,async(req,res)=>{try{const activity=['DCI','BOA'].includes(req.body.activity)?req.body.activity:'DCI';const summary=await discoverOrganizations(pool,activity);res.json(summary);}catch(e){res.status(500).json({error:String(e.message||e)});}});
 app.get('/api/admin/historical-sync/runs',admin,async(_req,res)=>{const q=await pool.query('SELECT * FROM historical_sync_runs ORDER BY id DESC LIMIT 20');res.json(q.rows);});
 app.get('/api/admin/batches',admin,async(_req,res)=>{const q=await pool.query('SELECT * FROM import_batches ORDER BY id DESC LIMIT 50');res.json(q.rows);});
 app.get('/api/admin/staging',admin,async(req,res)=>{const status=req.query.status||'pending';const q=await pool.query(`SELECT s.*,b.filename,b.data_type FROM staged_records s JOIN import_batches b ON b.id=s.batch_id WHERE s.status=$1 ORDER BY s.id LIMIT 200`,[status]);res.json(q.rows);});
