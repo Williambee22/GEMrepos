@@ -1,0 +1,16 @@
+{
+  "expo": {
+    "name": "GEM | General Effect Media",
+    "slug": "general-effect-media",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.generaleffectmedia.gem",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.generaleffectmedia.gem"
+    }
+  }
+}
